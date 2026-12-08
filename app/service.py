@@ -67,3 +67,15 @@ def get_detection(detection_id:int, db_session:Session):
         return data
     else:
         raise ValueError("detection not found")
+
+
+def create_user(user:models.UserModel, db_session:Session):
+    try:
+        if db_session.query(models.User).filter(models.User.email == user.email).first():
+            raise ValueError("User already created")
+        data = models.User(**user.model_dump())
+        db_session.add(data)
+        db_session.commit()
+        db_session.refresh(data)
+    except Exception:
+        raise

@@ -42,3 +42,12 @@ def get_detection(detection_id:int, db:Session = Depends(db.get_db)):
         return data
     except ValueError as err:    
         raise HTTPException(status_code=404, detail=str(err))
+
+
+
+@app.post("/user")
+def create_user(user:models.UserModel, db_session:Session = Depends(db.get_db)):
+    try:
+        service.create_user(user, db_session)
+    except Exception as err:
+        raise HTTPException(status_code=400, detail=str(err))
