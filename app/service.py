@@ -3,18 +3,46 @@ import numpy as np
 from ultralytics import YOLO
 from sqlalchemy.orm import Session
 import models
+from sqlalchemy.exc import SQLAlchemyError
 
 model = YOLO("yolo11n.pt")
 
 
+#takes name, email and pass for creating a new user and returns the data as an object
+def create_user(user:models.UserCreate, db_session:Session):
+    try:
+        if db_session.query(models.User).filter(models.User.email == user.email).first():
+            raise ValueError("The email is used with another user")
+        data = models.User(**user.model_dump())
+        db_session.add(data)
+        db_session.commit()
+        db_session.refresh(data)
+        return data
+    except SQLAlchemyError:
+        db_session.rollback()
+        raise
+    except Exception:
+        raise
+
+
+#takes image as bytes and checks if it is valid and returns it as ndarray
 def check_img(img_bytes:bytes) -> np.ndarray:
     img = cv.imdecode(np.frombuffer(img_bytes, np.uint8), cv.IMREAD_COLOR)
     if img is None:
         raise ValueError("Invalid img")
-
     return img
 
+#takes email and pass and cheks if they are right for the user and returns the id
+def check_user(email, password, db_session:Session):
+    user = db_session.query(models.User).filter(models.User.email == email).first()
+    if not user:
+        raise ValueError("User is not exist")
+    elif user.password != password:
+        raise ValueError("Password incorrect")
+    return user.id
 
+
+#takes the image as ndarray and detect the objects then returns the detections in a list of dicts
 def detect_object(img:np.ndarray) -> list[dict]:
     results = model(img)
     if not results or results[0].boxes is None:
@@ -34,48 +62,40 @@ def detect_object(img:np.ndarray) -> list[dict]:
     return detections
 
 
-
-def count(detections:list[dict]) -> dict:
+#counting the repetition of the objects and return it as a dict
+def count_object(detections:list[dict]) -> dict:
     objs = {}
-
     for detect in detections:
         objs[detect["object_name"]] = objs.get(detect["object_name"], 0) + 1
-
-    summary = {"total_objects":len(detections),
-               "object_count":objs,
-               "detections":detections}
-
-    return summary
+    return objs
 
 
+#adding detections, object counting and user_id in a data dict and return it
+def prepare_data(detections:list[dict], object_count:dict, user_id:int) -> dict:
+    data = {"total_objects":len(detections),
+               "object_count":object_count,
+               "detections":detections,
+               "user_id":user_id}
+    return data
 
-def save_detection(db_session:Session, summary:dict):
+
+#saving the detection data in the detections table
+def save_data(db_session:Session, data_summ:dict):
     try:
-        data = models.Detection(**summary)
+        data = models.Detection(**data_summ)
         db_session.add(data)
         db_session.commit()
         db_session.refresh(data)
         return data.id
-    except Exception:
+    except SQLAlchemyError:
         db_session.rollback()
         raise 
 
-
-def get_detection(detection_id:int, db_session:Session):
+#take detection_id and retrun the detection
+def get_detection(user_id:int, detection_id:int, db_session:Session):
     data = db_session.query(models.Detection).filter(models.Detection.id == detection_id).first()
-    if data:
-        return data
-    else:
+    if not data:
         raise ValueError("detection not found")
-
-
-def create_user(user:models.UserModel, db_session:Session):
-    try:
-        if db_session.query(models.User).filter(models.User.email == user.email).first():
-            raise ValueError("User already created")
-        data = models.User(**user.model_dump())
-        db_session.add(data)
-        db_session.commit()
-        db_session.refresh(data)
-    except Exception:
-        raise
+    elif data.user_id != user_id:
+        raise ValueError("detection does not belong to this user")
+    return data
