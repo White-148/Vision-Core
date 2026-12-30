@@ -99,3 +99,10 @@ def get_detection(user_id:int, detection_id:int, db_session:Session):
     elif data.user_id != user_id:
         raise ValueError("detection does not belong to this user")
     return data
+
+#return all detections for a user
+def get_detections(user_id:int ,db_session:Session):
+    detections = db_session.query(models.Detection).filter(models.Detection.user_id == user_id).all()
+    return detections
+
+#الخطوة الجاية انك تفصل الاخطاء و عمليات التحقق

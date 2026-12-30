@@ -61,3 +61,10 @@ def get_detection(detection_id:int, email:str, password:str, db:Session = Depend
             raise HTTPException(status_code=404, detail=str(err))
         else:
             raise HTTPException(status_code=400, detail=str(err))
+
+
+@app.get("/detections")
+def get_detections_usr_id(email:str, password:str, db:Session = Depends(db.get_db)):
+    id = service.check_user(email, password, db)
+    detections = service.get_detections(id, db)
+    return detections
