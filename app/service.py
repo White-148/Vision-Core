@@ -32,6 +32,7 @@ def check_img(img_bytes:bytes) -> np.ndarray:
         raise ValueError("Invalid img")
     return img
 
+
 #takes email and pass and cheks if they are right for the user and returns the id
 def check_user(email, password, db_session:Session):
     user = db_session.query(models.User).filter(models.User.email == email).first()
@@ -81,15 +82,13 @@ def prepare_data(detections:list[dict], object_count:dict, user_id:int) -> dict:
 
 #saving the detection data in the detections table
 def save_data(db_session:Session, data_summ:dict):
-    try:
-        data = models.Detection(**data_summ)
-        db_session.add(data)
-        db_session.commit()
-        db_session.refresh(data)
-        return data.id
-    except SQLAlchemyError:
-        db_session.rollback()
-        raise 
+
+    data = models.Detection(**data_summ)
+    db_session.add(data)
+    db_session.commit()
+    db_session.refresh(data)
+    return data.id
+
 
 #take detection_id and retrun the detection
 def get_detection(user_id:int, detection_id:int, db_session:Session):
@@ -100,9 +99,9 @@ def get_detection(user_id:int, detection_id:int, db_session:Session):
         raise ValueError("detection does not belong to this user")
     return data
 
+
 #return all detections for a user
 def get_detections(user_id:int ,db_session:Session):
     detections = db_session.query(models.Detection).filter(models.Detection.user_id == user_id).all()
     return detections
 
-#الخطوة الجاية انك تفصل الاخطاء و عمليات التحقق
